@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 createServer(async (req, res) => {
     const path = req.url === '/' ? 'index.html' : req.url.slice(1);
-    if (!['index.html', 'app.mjs', 'model.mjs', 'engine.mjs', 'mus.mjs'].includes(path)) {
+    if (!['index.html', 'app.mjs', 'scenarios.mjs', 'model.mjs', 'engine.mjs', 'mus.mjs'].includes(path)) {
         res.writeHead(404).end(); return;
     }
     try {

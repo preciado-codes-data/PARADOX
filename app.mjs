@@ -1,3 +1,4 @@
+import { cases, matchCase, explain } from './scenarios.mjs';
 import { parse, readModel, audit } from './model.mjs';
 import { diagnose } from './mus.mjs';
 
@@ -16,8 +17,9 @@ function load(size, expressions) {
     render();
 }
 for (const [i, c] of [...letters].entries()) $('count').add(new Option(i + 1, i + 1));
-$('reset').onclick = () => load(2, ['A', '!A B', '!B', '!A !B']);
-$('split').onclick = () => load(3, ['A', '!A', 'B', '!B C', '!C']);
+['reset', 'split', 'delivery'].forEach((id, i) => {
+    $(id).onclick = () => load(cases[i].names.length, cases[i].rules);
+});
 $('count').onchange = e => { save(); n = Number(e.target.value); render() };
 $('undo').onclick = () => { ({ n, rows } = history.pop()); render() };
 $('add').onclick = () => {
@@ -56,16 +58,22 @@ function graph(conflicts, label) {
     const height = Math.max(ids.length, conflicts.length) * 36;
     const y = (i, list) => (i + .5) * height / list.length;
     const node = (x, h, name, color) => '<rect x="' + x + '" y="' + (h - 13) + '" width="76" height="26" rx="7" fill="' + color + '"/><text x="' + (x + 38) + '" y="' + (h + 5) + '" fill="white" text-anchor="middle">' + name + '</text>';
-    let svg = '<svg role="img" aria-label="Rules linked to their minimal conflicts" viewBox="0 0 420 ' + height + '">';
+    let svg = '<svg role="group" aria-label="Rules linked to their minimal conflicts" viewBox="0 0 420 ' + height + '">';
     conflicts.forEach((c, i) => c.ids.forEach(id => {
-        svg += '<line x1="76" x2="344" y1="' + y(ids.indexOf(id), ids) + '" y2="' + y(i, conflicts) + '" stroke="#a28aff" stroke-width="2"/>';
+        svg += '<line data-edge="' + i + '" x1="76" x2="344" y1="' + y(ids.indexOf(id), ids) + '" y2="' + y(i, conflicts) + '" stroke="#a28aff" stroke-width="2"/>';
     }));
-    ids.forEach((id, i) => svg += node(0, y(i, ids), label(id), '#44388d'));
-    conflicts.forEach((_, i) => svg += node(344, y(i, conflicts), 'MUS ' + (i + 1), '#913450'));
+    ids.forEach((id, i) => svg += '<g data-rule="' + id + '">' + node(0, y(i, ids), label(id), '#44388d') + '</g>');
+    conflicts.forEach((_, i) => svg += '<g role="button" tabindex="0" aria-pressed="false" data-mus="' + i + '">' + node(344, y(i, conflicts), 'MUS ' + (i + 1), '#913450') + '</g>');
     return svg + '</svg>';
 }
 
 function update() {
+    const scenario = matchCase(n, rows);
+    const names = scenario?.names ?? [...letters.slice(0, n)];
+    $('case').textContent = scenario ? scenario.title + ' · ' + (rows.every(r => r.on) ? scenario.brief : 'Modified scenario. Only checked rules apply.') : '';
+    $('names').textContent = names.map((name, i) => scenario ? letters[i] + ' = ' + name : name).join(' · ');
+    for (const line of $('editor').children ?? []) line.classList.remove('chosen');
+
     $('undo').disabled = !history.length;
     // Engine IDs refer to the compact active list; preserve visible row numbers.
     $('notice').textContent = '';
@@ -85,9 +93,9 @@ function update() {
     if (conflicts.length) {
         const before = html;
         html = '';
-        html += '<section><h2>Conflict map</h2>' + graph(conflicts, label) + '<p>Expand a conflict to see why each rule matters. Each example satisfies only the remaining requirements within that group; other groups may still fail.</p>';
+        html += '<section><h2>Conflict map</h2>' + graph(conflicts, label) + '<p>Select a MUS node or expand a group to trace its rules. Each witness applies to that group alone.</p>';
         conflicts.forEach(({ ids, proofs }, i) => {
-            html += '<details><summary>MUS ' + (i + 1) + '　' + ids.map(label).join(' + ') + '</summary>' +
+            html += '<details data-group="' + i + '"><summary>MUS ' + (i + 1) + '　' + ids.map(label).join(' + ') + '</summary><p>' + explain(ids, rules, names, label) + '</p>' +
                 proofs.map(p => '<div>Drop ' + label(p.remove) + ' → <code>' + values(p.values) + '</code></div>').join('') + '</details>';
         });
         const map = html + '</section>';
@@ -105,6 +113,7 @@ function update() {
         html += (status.filter(b => !b).length === repairs.minimum ? '<tr class="best">' : '<tr>') + bits.map(b => '<td>' + b + '</td>').join('') + status.map(b => b ? '<td class="ok">✓</td>' : '<td class="bad">×</td>').join('') + '<td>' + status.filter(b => !b).length + '</td></tr>';
     }
     $('output').innerHTML = html + '</tbody></table></div></section>';
+    if (conflicts.length) bindMap(conflicts, active);
     document.querySelectorAll('[data-check]').forEach(button => button.onclick = () => {
         const option = repairs.options[button.dataset.check];
         const { valid, passed } = audit(rules, option);
@@ -153,3 +162,33 @@ try {
     if (json) restore(json);
 } catch {/* Start with a working example if storage is unavailable. */ }
 if (!rows) $('reset').onclick();
+
+function bindMap(conflicts, active) {
+    const root = $('output');
+    if (!root.querySelector?.("[data-group]")) return;
+    const all = s => Array.from(root.querySelectorAll(s));
+    const groups = all('[data-group]');
+    const nodes = all('[data-mus]');
+    function select(i) {
+        const ids = conflicts[i]?.ids ?? [];
+        const positions = new Set(ids.map(id => active[id - 1]));
+        groups.forEach((g, j) => { if (g.open !== (i === j)) g.open = i === j });
+        nodes.forEach((node, j) => {
+            node.setAttribute('aria-pressed', String(i === j));
+            node.classList.toggle('chosen', i === j);
+            node.classList.toggle('dim', i >= 0 && i !== j);
+        });
+        all('[data-edge]').forEach(e => e.classList.toggle('dim', i >= 0 && Number(e.dataset.edge) !== i));
+        all('[data-rule]').forEach(e => e.classList.toggle('dim', i >= 0 && !ids.includes(Number(e.dataset.rule))));
+        Array.from($('editor').children).forEach((line, j) => line.classList.toggle('chosen', positions.has(j)));
+    }
+    groups.forEach((g, i) => {
+        g.querySelector('summary').onclick = e => { e.preventDefault(); select(g.open ? -1 : i) };
+    });
+    nodes.forEach((node, i) => {
+        node.onclick = () => select(groups[i].open ? -1 : i);
+        node.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); node.onclick() }
+        };
+    });
+}

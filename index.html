@@ -264,10 +264,59 @@
             overflow: auto
         }
     }
+
+    #case {
+        border-left: 3px solid #a997ff;
+        padding-left: 10px;
+        margin-top: 14px;
+        color: #c7d3ee
+    }
+
+    #case:empty {
+        display: none
+    }
+
+    header div {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap
+    }
+
+    [data-mus] {
+        cursor: pointer
+    }
+
+    [data-mus]:focus rect,
+    [data-mus]:hover rect,
+    .chosen rect {
+        stroke: #fff;
+        stroke-width: 2
+    }
+
+    .dim {
+        opacity: .23
+    }
+
+    .rule.chosen,
+    details[open] {
+        background: #282442;
+        border-radius: 7px;
+        outline: 2px solid #a997ff
+    }
+
+    details[open] {
+        padding: 12px;
+        margin: 5px 0
+    }
+
+    summary {
+        overflow-wrap: anywhere
+    }
 </style>
 <main>
     <header><strong><i>◈</i> PARADOX</strong>
-        <div><button id="reset">Overlap example</button> <button id="split">Independent conflicts</button></div>
+        <div><button id="reset">Software release</button> <button id="split">Event planning</button> <button
+                id="delivery">Last-mile delivery</button></div>
     </header>
     <div class="row">
         <h1>Constraint debugger</h1>
@@ -281,6 +330,7 @@
         <section>
             <h2>Rule editor</h2>
             <label>Variables <select id="count"></select></label>
+            <div id="case"></div>
             <p id="names"></p>
             <small>One rule per row. Separate alternatives with spaces. Use ! for NOT. For example, <code>!A B</code>
                 means A implies B. All checked rules must hold.</small>
