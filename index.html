@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PARADOX · Constraint debugger</title>
+<style>
+    * {
+        box-sizing: border-box
+    }
+
+    body {
+        background: #090d17;
+        color: #eef2ff;
+        font: 15px/1.55 system-ui;
+        margin: 0;
+        color-scheme: dark
+    }
+
+    main {
+        width: min(1160px, 94%);
+        margin: 30px auto
+    }
+
+    header,
+    .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+        flex-wrap: wrap
+    }
+
+    header {
+        border-bottom: 1px solid #283249;
+        padding-bottom: 18px
+    }
+
+    strong {
+        letter-spacing: 3px
+    }
+
+    i {
+        color: #a895ff;
+        font-size: 26px
+    }
+
+    h1 {
+        font-size: clamp(26px, 4vw, 40px);
+        letter-spacing: -1px;
+        margin: 22px 0
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: minmax(300px, .8fr) minmax(0, 1.5fr);
+        gap: 18px;
+        align-items: start
+    }
+
+    section {
+        background: #111928;
+        border: 1px solid #283249;
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 16px;
+        min-width: 0
+    }
+
+    h2 {
+        font-size: 17px;
+        margin: 0 0 14px
+    }
+
+    p,
+    small,
+    label {
+        color: #aebdd3
+    }
+
+    button,
+    select,
+    input {
+        font: inherit;
+        border: 1px solid #354360;
+        background: #192338;
+        color: inherit;
+        border-radius: 8px;
+        padding: 7px 11px;
+        cursor: pointer
+    }
+
+    button:hover,
+    summary:hover {
+        color: #c1b5ff;
+        border-color: #ae99ff
+    }
+
+    input[type=text] {
+        width: 80px;
+        flex: 1;
+        font: 16px monospace;
+        background: #090f1d;
+        cursor: text
+    }
+
+    input {
+        accent-color: #a592ff
+    }
+
+    .rule {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 10px 0
+    }
+
+    button.primary {
+        background: #6643da;
+        color: white;
+        border: 0
+    }
+
+    .bad {
+        color: #ff91a4
+    }
+
+    .ok {
+        color: #58e4bd
+    }
+
+    details,
+    .option {
+        padding: 12px 0;
+        border-top: 1px solid #29334a
+    }
+
+    summary {
+        cursor: pointer
+    }
+
+    code {
+        color: #c9bfff;
+        overflow-wrap: anywhere
+    }
+
+    svg {
+        width: 100%;
+        display: block;
+        max-height: 360px
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: center
+    }
+
+    td,
+    th {
+        padding: 7px;
+        border-bottom: 1px solid #29344a
+    }
+
+    th {
+        background: #1d2940;
+        position: sticky;
+        top: 0
+    }
+
+    .scroll {
+        overflow: auto;
+        max-height: 350px
+    }
+
+    @media(max-width:740px) {
+        .grid {
+            grid-template-columns: 100%
+        }
+
+        section {
+            padding: 15px
+        }
+    }
+</style>
+<main>
+    <header><strong><i>◈</i> PARADOX</strong>
+        <div><button id="reset">Overlap example</button> <button id="split">Two conflicts</button></div>
+    </header>
+    <h1>Constraint debugger</h1>
+    <div class="grid">
+        <section>
+            <h2>Rule editor</h2>
+            <label>Variables <select id="count"></select></label>
+            <p id="names"></p>
+            <small>One rule per row. Separate alternatives with spaces. Use ! for NOT. For example, <code>!A B</code>
+                means A implies B. All checked rules must hold.</small>
+            <div id="editor"></div>
+            <div class="row"><button id="add" class="primary">+ Add rule</button><button id="undo">Undo</button></div>
+            <p id="limit"></p><small>Runs locally · Changes last until reload. Deleting a row renumbers later
+                rules.</small>
+        </section>
+        <div id="output" aria-live="polite"></div>
+    </div>
+</main>
+<script type="module" src="./app.mjs"></script>
+
+</html>
