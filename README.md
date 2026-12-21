@@ -2,6 +2,16 @@
 
 **Code Olympics Winter Championship 2026 · Precision**
 
+## Live demonstration
+
+[Launch PARADOX](https://preciado-codes-data.github.io/PARADOX/)
+
+Explore three real-world scenarios, inspect minimal
+conflicts, verify optimal repairs and experiment
+with your own Boolean constraint models.
+
+No installation, account or API key required.
+
 Which requirements contradict each other? What is the fewest rules you could disable to make the whole model work? PARADOX answers both questions and shows a concrete assignment for every optimal repair.
 
 ## Run locally
