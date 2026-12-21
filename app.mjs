@@ -116,7 +116,7 @@ function update() {
     if (conflicts.length) bindMap(conflicts, active);
     document.querySelectorAll('[data-check]').forEach(button => button.onclick = () => {
         const option = repairs.options[button.dataset.check];
-        const { valid, passed } = audit(rules, option);
+        const { valid, passed } = audit(rules, option, n);
         $('proof').textContent = (valid ? '✓ Witness verified · ' : 'Verification failed · ') + values(option.values) + ' — ' +
             passed.map((ok, i) => label(i + 1) + (ok ? ' passes' : ' fails (disable)')).join(', ');
     });
