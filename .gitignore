@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editor configuration
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+
+# Local benchmark and test outputs
+benchmark-results.txt
+test-results.txt
+
+# Development packages
+PARADOX-*.zip
