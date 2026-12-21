@@ -1,3 +1,4 @@
+import { parse, readModel, audit } from './model.mjs';
 import { diagnose } from './mus.mjs';
 
 const $ = id => document.getElementById(id);
@@ -37,7 +38,7 @@ function render() {
         line.innerHTML = '<label><input type="checkbox"> ' + id + '</label><input type="text" aria-label="' + id + '"><button aria-label="Delete ' + id + '">×</button>';
         const [check, input, del] = line.querySelectorAll('input,button');
         check.checked = row.on;
-        input.value = row.text;
+        input.maxLength = 256; input.value = row.text;
         input.disabled = !row.on;
         check.onchange = () => { save(); row.on = check.checked; render() };
         input.oninput = () => { save(); row.text = input.value; update() };
@@ -47,13 +48,6 @@ function render() {
     update();
 }
 
-function parse(text, id) {
-    const tokens = text.trim().split(/\s+/);
-    if (tokens.length > 16 || tokens.some(t => !/^!?[A-H]$/i.test(t) ||
-        letters.indexOf(t.at(-1).toUpperCase()) >= n))
-        throw Error(id + ' needs 1–16 literals using ' + letters.slice(0, n) + '. Example: !A');
-    return tokens.map(t => (t.startsWith('!') ? -1 : 1) * (letters.indexOf(t.at(-1).toUpperCase()) + 1));
-}
 const values = v => v.map((b, i) => letters[i] + '=' + Number(b)).join(' · ');
 
 function graph(conflicts, label) {
@@ -74,38 +68,88 @@ function graph(conflicts, label) {
 function update() {
     $('undo').disabled = !history.length;
     // Engine IDs refer to the compact active list; preserve visible row numbers.
+    $('notice').textContent = '';
+    try {
+        const json = serialize();
+        try { localStorage.setItem(key, json) }
+        catch { $('notice').textContent = 'Local storage unavailable. Export a copy.' }
+    } catch (e) { $('notice').textContent = 'Not saved. ' + e.message }
     const active = rows.map((_, i) => i).filter(i => rows[i].on);
     const label = id => 'R' + (active[id - 1] + 1);
     const rules = [];
-    try { active.forEach((i, j) => rules.push(parse(rows[i].text, label(j + 1)))) }
+    try { active.forEach((i, j) => rules.push(parse(rows[i].text, label(j + 1), n))) }
     catch (e) { $('output').textContent = e.message; return }
     const { conflicts, repairs } = diagnose(n, rules);
     let html = '<section><h2>' + (repairs.minimum ? '<span class="bad">● Unsatisfiable</span>' : '<span class="ok">● Satisfiable</span>') + '</h2>' +
-        rules.length + ' active rules · ' + conflicts.length + ' minimal conflicts · Minimum removals: ' + repairs.minimum + '</section>';
+        '<div id="metrics">' + [[rules.length, 'Active rules'], [conflicts.length, 'Minimal conflicts'], [repairs.minimum, 'Min. removals']].map(([v, k]) => '<div><b>' + v + '</b>' + k + '</div>').join('') + '</div></section>';
     if (conflicts.length) {
+        const before = html;
+        html = '';
         html += '<section><h2>Conflict map</h2>' + graph(conflicts, label) + '<p>Expand a conflict to see why each rule matters. Each example satisfies only the remaining requirements within that group; other groups may still fail.</p>';
         conflicts.forEach(({ ids, proofs }, i) => {
             html += '<details><summary>MUS ' + (i + 1) + '　' + ids.map(label).join(' + ') + '</summary>' +
                 proofs.map(p => '<div>Drop ' + label(p.remove) + ' → <code>' + values(p.values) + '</code></div>').join('') + '</details>';
         });
-        html += '</section><section><h2>Optimal repairs · ' + repairs.options.length + '</h2><div class="scroll">';
+        const map = html + '</section>';
+        html = before + '<section><h2>Optimal repairs · ' + repairs.options.length + '</h2><div class="scroll">';
         repairs.options.forEach((o, i) => {
-            html += '<div class="row option"><div>Disable ' + o.remove.map(label).join(', ') + '<br><code>' + values(o.values) + '</code></div><button data-option="' + i + '">Apply</button></div>';
+            html += '<div class="row option"><div>Disable ' + o.remove.map(label).join(', ') + '<br><code>' + values(o.values) + '</code></div><div><button data-check="' + i + '">Verify</button> <button data-option="' + i + '">Apply</button></div></div>';
         });
-        html += '</div></section>';
+        html += '</div><div id="proof" role="status"></div></section>' + map;
     } else html += '<section><h2>Valid assignment</h2><code>' + values(repairs.options[0].values) + '</code></section>';
-    html += '<section><h2>Truth table</h2><div class="scroll"><table><thead><tr>' +
+    html += '<section><h2>Truth table</h2><small>Highlighted rows have the fewest failed rules across all ' + (2 ** n) + ' assignments.</small><div class="scroll"><table><thead><tr>' +
         [...letters.slice(0, n), ...rules.map((_, i) => label(i + 1)), 'Failed'].map(t => '<th>' + t + '</th>').join('') + '</tr></thead><tbody>';
     for (let m = 0; m < 2 ** n; m++) {
         const bits = Array.from({ length: n }, (_, i) => (m >> i) & 1);
         const status = rules.map(row => row.some(x => bits[Math.abs(x) - 1] === Number(x > 0)));
-        html += '<tr>' + bits.map(b => '<td>' + b + '</td>').join('') + status.map(b => b ? '<td class="ok">✓</td>' : '<td class="bad">×</td>').join('') + '<td>' + status.filter(b => !b).length + '</td></tr>';
+        html += (status.filter(b => !b).length === repairs.minimum ? '<tr class="best">' : '<tr>') + bits.map(b => '<td>' + b + '</td>').join('') + status.map(b => b ? '<td class="ok">✓</td>' : '<td class="bad">×</td>').join('') + '<td>' + status.filter(b => !b).length + '</td></tr>';
     }
     $('output').innerHTML = html + '</tbody></table></div></section>';
+    document.querySelectorAll('[data-check]').forEach(button => button.onclick = () => {
+        const option = repairs.options[button.dataset.check];
+        const { valid, passed } = audit(rules, option);
+        $('proof').textContent = (valid ? '✓ Witness verified · ' : 'Verification failed · ') + values(option.values) + ' — ' +
+            passed.map((ok, i) => label(i + 1) + (ok ? ' passes' : ' fails (disable)')).join(', ');
+    });
     document.querySelectorAll('[data-option]').forEach(button => button.onclick = () => {
         save();
         for (const id of repairs.options[button.dataset.option].remove) rows[active[id - 1]].on = false;
         render();
     });
 }
-load(2, ['A', '!A B', '!B', '!A !B']);
+const key = 'paradox.v1';
+function serialize() {
+    const json = JSON.stringify({ version: 1, n, rows });
+    readModel(json);
+    return json;
+}
+function restore(json) {
+    const model = readModel(json);
+    save();
+    ({ n, rows } = model);
+    render();
+}
+$('open').onclick = () => $('file').click();
+$('file').onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    try {
+        if (file.size > 65536) throw Error('Maximum size is 64 KiB');
+        restore(await file.text());
+    } catch (err) { $('notice').textContent = 'Import rejected. ' + err.message }
+};
+$('export').onclick = () => {
+    try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([serialize()], { type: 'application/json' }));
+        a.download = 'paradox.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (err) { $('notice').textContent = 'Export blocked. ' + err.message }
+};
+try {
+    const json = localStorage.getItem(key);
+    if (json) restore(json);
+} catch {/* Start with a working example if storage is unavailable. */ }
+if (!rows) $('reset').onclick();
