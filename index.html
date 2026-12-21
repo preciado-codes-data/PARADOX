@@ -181,12 +181,102 @@
             padding: 15px
         }
     }
+
+    main {
+        margin: 16px auto
+    }
+
+    h1 {
+        font-size: 28px;
+        margin: 15px 0
+    }
+
+    header {
+        padding-bottom: 10px
+    }
+
+    section {
+        padding: 16px;
+        border-radius: 12px
+    }
+
+    button:disabled {
+        opacity: .5;
+        cursor: default
+    }
+
+    svg {
+        max-height: 230px
+    }
+
+    #output {
+        min-width: 0
+    }
+
+    .option button:last-child {
+        background: #5640b5
+    }
+
+    #proof {
+        border-left: 3px solid #54dabc;
+        padding-left: 14px;
+        margin-top: 10px
+    }
+
+    #proof:empty {
+        display: none
+    }
+
+    #notice {
+        font-size: 13px;
+        margin: 8px 0
+    }
+
+    #metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px
+    }
+
+    #metrics div {
+        background: #1b263c;
+        padding: 8px;
+        border-radius: 8px;
+        color: #bfcae3;
+        font-size: 13px
+    }
+
+    b {
+        display: block;
+        font-size: 22px;
+        color: white
+    }
+
+    tr.best {
+        background: #183037
+    }
+
+    @media(min-width:900px) {
+        .grid>section {
+            position: sticky;
+            top: 10px;
+            max-height: 95vh;
+            overflow: auto
+        }
+    }
 </style>
 <main>
     <header><strong><i>◈</i> PARADOX</strong>
-        <div><button id="reset">Overlap example</button> <button id="split">Two conflicts</button></div>
+        <div><button id="reset">Overlap example</button> <button id="split">Independent conflicts</button></div>
     </header>
-    <h1>Constraint debugger</h1>
+    <div class="row">
+        <h1>Constraint debugger</h1>
+        <div>
+            <button id="open">Import JSON</button> <button id="export">Export JSON</button>
+            <input hidden type="file" id="file" accept=".json">
+        </div>
+    </div>
+    <div id="notice" role="status"></div>
     <div class="grid">
         <section>
             <h2>Rule editor</h2>
@@ -196,8 +286,8 @@
                 means A implies B. All checked rules must hold.</small>
             <div id="editor"></div>
             <div class="row"><button id="add" class="primary">+ Add rule</button><button id="undo">Undo</button></div>
-            <p id="limit"></p><small>Runs locally · Changes last until reload. Deleting a row renumbers later
-                rules.</small>
+            <p id="limit"></p><small>Runs locally · Last valid model saved locally when available. Deleting a row
+                renumbers later rules.</small>
         </section>
         <div id="output" aria-live="polite"></div>
     </div>
